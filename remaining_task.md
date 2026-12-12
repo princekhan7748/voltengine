@@ -102,7 +102,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` missing.
 - [x] **E3. BOM XLSX/CSV export** with grouped cable schedule and switchgear quantities. — Done (session 7): `reporting/bom_export.py` + `POST /bom/export` (XLSX sheets BOM / Cable schedule (grouped by catalog_ref, meters incl. parallel) / Switchgear & equipment / Totals; CSV flat items + totals), web Outputs buttons + command palette. Tests: `core/tests/test_bom_export.py` 5 passed (factory cable schedule 160 m), E2E GBP XLSX download passes.
 - [x] **E4. Compliance dashboard** loading pass/fail checks from `rules.yaml` with one-click report. — Done (session 9): `reporting/dashboard.py::build_dashboard` (topology, bus-voltage band, thermal, LV voltage-drop, breaker duty from IEC SC, conditional triggers — incl. BNBC `total_load_kw > 50` substation-review warning and IEC transformer-loading check — plus documented-limit pointers for earthing/TCC/harmonics/arc-flash studies), `POST /report/dashboard`, web Dashboard button → Studies tab with checks table and one-click HTML/PDF report beside it. Evidence: factory+IEC 6 pass/3 not-evaluated; factory+BNBC WARNING (600 kW load); overloaded feeder FAIL (3 fail). `test_dashboard.py` 6 passed.
 - [~] **E5. Report contents:** SLD image, LF, SC, cable schedule, arc-flash labels; DOCX export. — Partial: DOCX report core done (session 8, `reporting/docx_report.py` — matplotlib SLD schematic, LF/SC tables reusing compliance row builders, cable schedule from BOM or catalogued lines, arc-flash table, violations; `test_docx_report.py` 2 passed) + `POST /report/docx` endpoint + web DOCX button/palette (session 9). Arc-flash labels (A4 PDF) separate.
-- [ ] **E6. Regional filing templates** (BNBC/RAJUK/DPDC/DESCO first; EU/CEA/GCC later).
+- [~] **E6. Regional filing templates** (BNBC/RAJUK/DPDC/DESCO first; EU/CEA/GCC later). — Partial (session 9): BNBC filing template done — `pack-bd-bnbc` overrides the inherited IEC compliance template with a BNBC 2020 filing format (criteria block: voltage drop ≤2.5% Sec 1.3.9.2(a), 230/400 V Sec 1.1.4, >50 kW substation Sec 1.3.18.1, earthing ~1 Ω Sec 1.3.32.7; load schedule, SC duties, non-compliances), used by HTML+PDF report endpoints; regression test `test_bnbc_filing_template`. RAJUK/DPDC/DESCO-specific formats and EU/CEA/GCC not started.
 - [x] **E7. BOM coverage** for every element; explicit unknown/uncosted warnings. — Done (session 8): `reporting/bom.py::generate_bom` now covers generators, storages and shunts alongside lines/transformers/switches/static gens, returns per-collection `coverage` (considered/priced/skipped) and a `warnings` list (uncosted elements by name, catalog-type mismatches, zero-priced refs, out-of-scope buses/loads/external grids); XLSX Totals sheet shows coverage + warning detail. `test_bom_export.py` 6 passed.
 
 ### F. Equipment arsenal
@@ -122,7 +122,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` missing.
 - [ ] **G4. Auto-fix/sizing agent** with diff preview and explicit apply.
 - [ ] **G5. Natural-language report narrator.**
 - [ ] **G6. Per-pack RAG corpus + citations.**
-- [ ] **G7. Expand MCP tools** to add/edit components, search the library, manage scenarios.
+- [~] **G7. Expand MCP tools** to add/edit components, search the library, manage scenarios. — Partial (session 9): read-side tools added (17 → 20): `search_catalog`, `explain_issues` (EN/BN), `compliance_dashboard`, tested via JSON-RPC `handle_message`. Mutating add/edit/scenario tools not added (trust-boundary decision, documented).
 
 ### H. Platform, release & QA
 
