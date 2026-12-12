@@ -205,6 +205,16 @@ class TestComplianceReport:
         assert "Compliance report" in html
         assert pack.sha256 in html
 
+    def test_bnbc_filing_template(self):
+        """E6: BNBC pack renders its own filing template (not the IEC one)."""
+        grid = _load_example_grid()
+        pack = load_pack("pack-bd-bnbc")
+        assert "pack-bd-bnbc" in str(pack.templates.get("compliance_pdf", ""))
+        html = render_compliance_report(grid, pack)
+        assert "BNBC 2020 electrical compliance filing" in html
+        assert "2.5%" in html and "1.3.18.1" in html
+        assert pack.sha256 in html
+
 
 class TestAPIEndpoints:
     """Tests for new API endpoints."""
@@ -336,6 +346,36 @@ class TestMCPServer:
         msg = {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}
         response = handle_message(msg)
         assert response is None
+
+    def test_search_catalog_explain_dashboard_tools(self):
+        grid_data = _load_example_grid_dict()
+        for tool, arguments, check in [
+            (
+                "search_catalog",
+                {"query": "cb-mccb-250", "pack_id": "pack-iec-global"},
+                lambda d: d["total"] >= 1 and d["hits"][0]["id"] == "cb-mccb-250",
+            ),
+            (
+                "explain_issues",
+                {"grid": grid_data, "pack_id": "pack-iec-global", "lang": "bn"},
+                lambda d: d["lang"] == "bn" and "headline" in d,
+            ),
+            (
+                "compliance_dashboard",
+                {"grid": grid_data, "pack_id": "pack-iec-global"},
+                lambda d: d["pack_id"] == "pack-iec-global" and d["counts"]["total"] > 0,
+            ),
+        ]:
+            msg = {
+                "jsonrpc": "2.0",
+                "id": 90,
+                "method": "tools/call",
+                "params": {"name": tool, "arguments": arguments},
+            }
+            response = handle_message(msg)
+            assert "result" in response, (tool, response)
+            data = json.loads(response["result"]["content"][0]["text"])
+            assert check(data), tool
 
 
 if __name__ == "__main__":

@@ -5,7 +5,8 @@ Methods: initialize, notifications/initialized, ping, tools/list, tools/call.
 Tools: list_packs, run_load_flow, run_short_circuit, generate_bom,
 export_compliance_report, check_model, run_contingency, run_time_series,
 run_opf, pv_curve, qv_curve, run_dynamics, harmonic_scan, motor_starting,
-arc_flash, breaker_duty, size_cables.
+arc_flash, breaker_duty, size_cables, search_catalog, explain_issues,
+compliance_dashboard.
 """
 
 from __future__ import annotations
@@ -264,6 +265,45 @@ TOOLS = [
             "required": ["grid"],
         },
     },
+    {
+        "name": "search_catalog",
+        "description": "Search a standards pack catalog (cables, transformers, breakers...) by substring query",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "pack_id": {"type": "string"},
+                "kind": {"type": "string", "description": "Catalog kind filter e.g. cables (optional)"},
+                "limit": {"type": "integer", "default": 50},
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "explain_issues",
+        "description": "Rule-based explanation of violations/non-convergence (English or Bangla)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "grid": {"type": "object", "description": "VoltGrid object"},
+                "pack_id": {"type": "string"},
+                "lang": {"type": "string", "enum": ["en", "bn"], "default": "en"},
+            },
+            "required": ["grid"],
+        },
+    },
+    {
+        "name": "compliance_dashboard",
+        "description": "Pass/fail/warning compliance checks from the active pack rules",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "grid": {"type": "object", "description": "VoltGrid object"},
+                "pack_id": {"type": "string"},
+            },
+            "required": ["grid"],
+        },
+    },
 ]
 
 
@@ -510,6 +550,52 @@ def handle_size_cables(args: dict[str, Any]) -> dict[str, Any]:
     return report
 
 
+def handle_search_catalog(args: dict[str, Any]) -> dict[str, Any]:
+    from voltengine.packs.cli import search_catalog
+    from voltengine.packs.loader import _root
+
+    pack_id = str(args.get("pack_id") or "pack-iec-global")
+    root = _root(None)
+    pack_dir = root / pack_id
+    if not (pack_dir / "pack.volt.json").is_file():
+        match = None
+        for candidate in sorted(root.iterdir()) if root.is_dir() else []:
+            manifest = candidate / "pack.volt.json"
+            if manifest.is_file():
+                try:
+                    if json.loads(manifest.read_text(encoding="utf-8-sig")).get("id") == pack_id:
+                        match = candidate
+                        break
+                except Exception:
+                    continue
+        if match is None:
+            raise ValueError(f"pack not found: {pack_id}")
+        pack_dir = match
+    hits = search_catalog(
+        pack_dir,
+        str(args.get("query", "")),
+        kind=str(args["kind"]) if args.get("kind") else None,
+        limit=int(args.get("limit", 50)),
+    )
+    return {"pack_id": pack_id, "total": len(hits), "hits": hits}
+
+
+def handle_explain_issues(args: dict[str, Any]) -> dict[str, Any]:
+    from voltengine.checks.explainer import explain_grid
+
+    grid = VoltGrid.model_validate(args["grid"])
+    pack = _resolve_pack(args.get("pack_id"), grid)
+    return explain_grid(grid, rules=getattr(pack, "rules", None), lang=str(args.get("lang", "en")))
+
+
+def handle_compliance_dashboard(args: dict[str, Any]) -> dict[str, Any]:
+    from voltengine.reporting.dashboard import build_dashboard
+
+    grid = VoltGrid.model_validate(args["grid"])
+    pack = _resolve_pack(args.get("pack_id"), grid)
+    return build_dashboard(grid, pack)
+
+
 TOOL_HANDLERS = {
     "list_packs": handle_list_packs,
     "run_load_flow": handle_run_load_flow,
@@ -528,6 +614,9 @@ TOOL_HANDLERS = {
     "arc_flash": handle_arc_flash,
     "breaker_duty": handle_breaker_duty,
     "size_cables": handle_size_cables,
+    "search_catalog": handle_search_catalog,
+    "explain_issues": handle_explain_issues,
+    "compliance_dashboard": handle_compliance_dashboard,
 }
 
 

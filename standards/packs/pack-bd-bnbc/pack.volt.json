@@ -26,6 +26,8 @@
     "locales": {
       "bn": "locales/bn.json"
     },
-    "templates": {}
+    "templates": {
+      "compliance_pdf": "templates/compliance_report.html.j2"
+    }
   }
 }
