@@ -110,14 +110,14 @@ Legend: `[x]` done · `[~]` partial · `[ ]` missing.
 - [~] **F1. Catalog storage decision:** implement the PRD's SQLite catalog or formally amend the PRD to JSON packs; add browse/search UI and runtime Pydantic validation. — Partial (session 8/9): decision recorded in `docs/catalog-decision.md` — JSON packs retained (git-versioned, SHA-256 registry-locked, schema-validated at load; SQLite deferred with explicit revisit triggers). `volt-pack search <query> [--pack] [--kind]` added (`packs/cli.search_catalog`, 5 tests). Web browse/search UI done (session 9): catalog search box + kind filter + hit list in the Standards Pack section backed by `POST /packs/catalog-search` (server-side pack resolution, 404 unknown pack). Runtime Pydantic validation already at pack load.
 - [ ] **F2. Manufacturer presets:** Energypac, Adex, Walton, ABB, Schneider, Siemens, Havells, Sungrow, Huawei.
 - [ ] **F3. Relay/fuse/MCCB tripping-curve data + engine** (data-only today).
-- [ ] **F4. Custom/private library import-export** (JSON/CSV), team catalogs.
+- [x] **F4. Custom/private library import-export** (JSON/CSV), team catalogs. — Done (session 9): `packs/library.py` — export pack catalog records to JSON (envelope with provenance) or CSV; import validates via `CatalogRecord`, merges by id atomically (skip existing unless overwrite); `POST /packs/library/export|import` + web controls in Outputs; `core/tests/test_pack_library.py` 3 passed.
 - [ ] **F5. Datasheet attachments** per component.
 - [ ] **F6. Catalog breadth and verification** (audit values, add missing ranges).
 
 ### G. AI copilot (MCP exists; the agent does not)
 
 - [ ] **G1. LLM backend + chat panel** (LiteLLM / Ollama / vLLM / BYOK; offline option).
-- [ ] **G2. Neuro-symbolic explainer** for non-convergence, overloads and voltage drop (English + Bangla) using solver logs + graph.
+- [~] **G2. Neuro-symbolic explainer** for non-convergence, overloads and voltage drop (English + Bangla) using solver logs + graph. — Rule-based core done (session 9, no LLM): `checks/explainer.py::explain_grid` (LF + model-check violations → templated causes/actions for low/high voltage, thermal overload, LV drop, breaker duty, non-convergence, topology; EN + Bengali script), `POST /checks/explain`, web "Explain issues" study action. BNBC pack `bn.json` mojibake fixed + registry relocked. Not LLM narration (G1) — deterministic templates only.
 - [ ] **G3. Prompt-to-topology generator** with RAG + pandapower convergence check before canvas insertion.
 - [ ] **G4. Auto-fix/sizing agent** with diff preview and explicit apply.
 - [ ] **G5. Natural-language report narrator.**
