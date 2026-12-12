@@ -134,7 +134,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` missing.
 - [ ] **H6. Accessibility audit** (WCAG, keyboard-only canvas, screen reader).
 - [ ] **H7. UI localization** (English/Bangla strings, not just pack locales).
 - [ ] **H8. Docs/tutorials/sample projects/onboarding.**
-- [ ] **H9. Human pass on installer wizard and native Open/Save dialogs.**
+- [~] **H9. Human pass on installer wizard and native Open/Save dialogs.** — Partial (session 9): NSIS installer rebuilt (**293.73 MiB**, sidecar 291.89 MB); silent install → launch (sidecar healthy on ephemeral port, ~20 s onefile extraction) → bundled standards verified → silent uninstall all PASS. Interactive wizard click-through and native dialog pass still pending (no GUI automation); code signing still external (H2).
 - [~] **H10. Security hardening:** local API auth token, stricter file/MCP trust boundaries. — Partial (session 9): loopback bind (127.0.0.1) already default; optional shared-token gate added — env `VOLTENGINE_API_TOKEN` requires `X-VoltEngine-Token` on all but `/health` (constant-time compare, CORS preflight exempt), web fetch interceptor attaches token from `localStorage["voltengine-api-token"]`; `test_api_token_gate` covers 401/200 paths. Desktop sidecar does not enable a token by default (loopback posture); pack-rate update and project file endpoints remain local-trust-boundary (documented in endpoint docstrings).
 
 ---
