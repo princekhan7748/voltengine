@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import os
 import json
+import hmac
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import pandapower as pp
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 from pydantic import ValidationError
 
 from voltengine import __version__
@@ -80,6 +83,28 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class ApiTokenMiddleware(BaseHTTPMiddleware):
+    """Optional shared-token gate (H10).
+
+    Active only when env ``VOLTENGINE_API_TOKEN`` is set to a non-empty
+    value: every request except ``GET /health`` must carry header
+    ``X-VoltEngine-Token`` matching the token (constant-time compare).
+    Default desktop sidecar binds 127.0.0.1 without a token; enabling
+    the token is for shared/dev deployments. CORS allow-headers already
+    permit the token header from the web origins.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        token = os.environ.get("VOLTENGINE_API_TOKEN", "")
+        if token and request.url.path != "/health" and request.method != "OPTIONS":
+            if not hmac.compare_digest(request.headers.get("x-voltengine-token", ""), token):
+                return JSONResponse(status_code=401, content={"detail": "invalid or missing API token"})
+        return await call_next(request)
+
+
+app.add_middleware(ApiTokenMiddleware)
 
 
 def _grid(data) -> VoltGrid:
@@ -614,6 +639,25 @@ def export_raw(payload: dict) -> Response:
         content=text,
         media_type="text/plain; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="voltengine.raw"'},
+    )
+
+
+@app.post("/export/dxf")
+def export_dxf(payload: dict) -> Response:
+    """VoltGrid SLD layout as DXF (C5, export only; optional extra ``dxf``)."""
+    from voltengine.reporting.dxf_export import grid_to_dxf_text
+
+    grid = _parse_grid(payload)
+    try:
+        text, _notes = grid_to_dxf_text(grid)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(
+        content=text,
+        media_type="application/dxf; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="voltengine.dxf"'},
     )
 
 

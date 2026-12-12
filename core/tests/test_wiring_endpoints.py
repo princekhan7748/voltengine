@@ -142,3 +142,35 @@ def test_catalog_search_endpoint(client):
         "/packs/catalog-search", json={"pack_id": "pack-nope", "query": "x"}
     )
     assert missing.status_code == 404
+
+
+def test_api_token_gate(monkeypatch):
+    gated = TestClient(app, raise_server_exceptions=False)
+    monkeypatch.setenv("VOLTENGINE_API_TOKEN", "s3cret")
+    # health stays open
+    assert gated.get("/health").status_code == 200
+    # no token -> 401
+    blocked = gated.post("/studies/ieee519", json={"isc_ka": 5.0, "il_ka": 0.5, "harmonic_currents_pct": {"5": 3.0}})
+    assert blocked.status_code == 401
+    # wrong token -> 401
+    wrong = gated.post(
+        "/studies/ieee519",
+        json={"isc_ka": 5.0, "il_ka": 0.5, "harmonic_currents_pct": {"5": 3.0}},
+        headers={"X-VoltEngine-Token": "nope"},
+    )
+    assert wrong.status_code == 401
+    # correct token -> passes gate (400 for bad payload proves routing)
+    ok = gated.post(
+        "/studies/ieee519",
+        json={"isc_ka": 5, "il_ka": 1, "harmonic_currents_pct": {"5": 3.0}},
+        headers={"X-VoltEngine-Token": "s3cret"},
+    )
+    assert ok.status_code == 200
+
+
+def test_export_dxf_endpoint(client):
+    pytest.importorskip("ezdxf")
+    response = client.post("/export/dxf", json={"grid": _factory()})
+    assert response.status_code == 200
+    assert "SECTION" in response.text
+    assert "voltengine.dxf" in response.headers["content-disposition"]

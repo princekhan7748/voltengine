@@ -117,6 +117,18 @@ function formatDiffValue(value: unknown): string {
   return text.length > 60 ? `${text.slice(0, 60)}…` : text;
 }
 
+// Optional API token (H10): when the solver runs with VOLTENGINE_API_TOKEN
+// set, attach it to every fetch. Token lives in localStorage only.
+const API_TOKEN_KEY = "voltengine-api-token";
+const nativeFetch = window.fetch.bind(window);
+window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  const token = window.localStorage.getItem(API_TOKEN_KEY);
+  if (!token) return nativeFetch(input, init);
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  headers.set("X-VoltEngine-Token", token);
+  return nativeFetch(input, { ...init, headers });
+};
+
 function downloadTextFile(fileName: string, text: string, mime: string) {
   downloadBlob(new Blob([text], { type: mime }), fileName);
 }
@@ -1072,6 +1084,25 @@ function App() {
       log("success", "PSS/E RAW downloaded (voltengine.raw).");
     } catch (error) {
       log("error", `PSS/E RAW export failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  }, [grid, log, resolveApiBase]);
+
+  const exportDxf = useCallback(async () => {
+    setBusy(true);
+    try {
+      const base = await resolveApiBase();
+      const response = await fetch(`${base}/export/dxf`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grid }),
+      });
+      if (!response.ok) throw new Error(errorDetail(await response.json().catch(() => ({})), `HTTP ${response.status}`));
+      downloadTextFile("voltengine.dxf", await response.text(), "application/dxf");
+      log("success", "SLD layout downloaded (voltengine.dxf, export only).");
+    } catch (error) {
+      log("error", `DXF export failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBusy(false);
     }
@@ -2118,6 +2149,7 @@ function App() {
               <button disabled={busy} onClick={() => void exportReportPdf()}>Report (PDF)</button>
               <button disabled={busy} onClick={() => void downloadDocx()}>Report (DOCX)</button>
               <button disabled={busy} onClick={() => void exportRaw()}>PSS/E RAW</button>
+              <button disabled={busy} onClick={() => void exportDxf()} title="SLD layout as DXF (export only)">DXF</button>
               <button disabled={busy} onClick={() => void exportXlsx()}>Results (XLSX)</button>
             </div>
             <label className="study-field"><span>Pack dir</span><input value={ratePackDir} onChange={(event) => setRatePackDir(event.target.value)} placeholder="Pack directory path on this machine" /></label>
