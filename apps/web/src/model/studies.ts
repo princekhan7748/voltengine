@@ -34,7 +34,8 @@ export type StudyActionId =
   | "ieee519"
   | "pypsa_der"
   | "hosting_capacity"
-  | "scopf";
+  | "scopf"
+  | "explain";
 
 export type StudyAction = { id: StudyActionId; label: string; description: string };
 
@@ -63,6 +64,7 @@ export const STUDY_ACTIONS: StudyAction[] = [
   { id: "pypsa_der", label: "DER/BESS dispatch (8760 h)", description: "PyPSA hourly DER + storage dispatch optimisation over a full year (synthesised profiles)" },
   { id: "hosting_capacity", label: "PV hosting capacity", description: "Additional PV (MW) the target bus can host before overload/curtailment (168 h representative week)" },
   { id: "scopf", label: "SCOPF (N-1 secure OPF)", description: "Base OPF + N-1 screening + corrective redispatch until secure (heuristic loop)" },
+  { id: "explain", label: "Explain issues", description: "Rule-based explanation of violations and non-convergence (English; Bangla via API)" },
 ];
 
 export type LineConstantsForm = {
@@ -292,6 +294,8 @@ export function buildStudyRequest(
       return { endpoint: "/studies/hosting-capacity", body: { grid, bus_id: targetBusId, hours: 168 } };
     case "scopf":
       return { endpoint: "/studies/scop-f", body: { grid, pack_id: packId } };
+    case "explain":
+      return { endpoint: "/checks/explain", body: { grid, pack_id: packId, lang: "en" } };
   }
 }
 
@@ -590,6 +594,15 @@ export function summarizeAnalysis(action: string, payload: unknown): string[] {
         ...messages.slice(0, 3),
       ];
     }
+    case "explain": {
+      const explanations = Array.isArray(body.explanations) ? body.explanations.map(rec) : [];
+      const lines = explanations.slice(0, 6).map((entry) =>
+        `${String(entry.severity ?? "info").toUpperCase()} · ${String(entry.title ?? entry.kind ?? "issue")}${entry.element ? ` (${String(entry.element)})` : ""}`);
+      return [
+        String(body.headline ?? "Explanation complete."),
+        ...(lines.length ? lines : ["No issues found — the grid looks healthy."]),
+      ];
+    }
     case "dashboard": {
       const summary = Array.isArray(body.summary) ? body.summary.map(String) : [];
       if (summary.length) return summary;
@@ -621,7 +634,7 @@ function toRows(value: unknown): Record<string, unknown>[] | null {
 /** Pick the first tabular array in a study payload for display. */
 export function extractTable(payload: unknown): AnalysisTable | null {
   const body = rec(payload);
-  for (const key of ["checks", "rows", "contingencies", "steps", "points", "violations", "buses", "branch_flows", "ptdf", "dv_dq_pu_per_pu", "dv_dp_pu_per_pu", "per_order"]) {
+  for (const key of ["explanations", "checks", "rows", "contingencies", "steps", "points", "violations", "buses", "branch_flows", "ptdf", "dv_dq_pu_per_pu", "dv_dp_pu_per_pu", "per_order"]) {
     const rows = toRows(body[key]);
     if (!rows) continue;
     const columns: string[] = [];

@@ -365,6 +365,57 @@ def compliance_dashboard(payload: dict) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.post("/checks/explain")
+def explain_grid_endpoint(payload: dict) -> dict:
+    """Rule-based explanation of violations/non-convergence (G2, no LLM).
+
+    Body: {grid, pack_id?, lang?: "en"|"bn"}. Runs load flow + model
+    check server-side; breaker-duty explanations appear only when a
+    short-circuit result is embedded in the payload grid results.
+    """
+    from voltengine.checks.explainer import explain_grid
+
+    grid = _parse_grid(payload)
+    lang = str(payload.get("lang", "en"))
+    if lang not in ("en", "bn"):
+        raise HTTPException(status_code=400, detail=f"unsupported lang {lang!r}; use 'en' or 'bn'")
+    rules = _rules_for(payload, grid) if payload.get("pack_id") else None
+    return explain_grid(grid, rules=rules, lang=lang)
+
+
+@app.post("/packs/library/export")
+def packs_library_export(payload: dict) -> dict:
+    """Export pack catalog records to a library JSON/CSV file (F4).
+
+    Local-sidecar trust boundary: ``pack_dir``/``out_path`` are paths on
+    this machine, mirroring the rate-card editor.
+    """
+    from voltengine.packs.library import LibraryError, export_library
+
+    try:
+        return export_library(
+            payload["pack_dir"], payload["out_path"],
+            kind=str(payload["kind"]) if payload.get("kind") else None,
+        )
+    except (KeyError, TypeError, LibraryError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/packs/library/import")
+def packs_library_import(payload: dict) -> dict:
+    """Merge a library JSON/CSV file into a pack catalog (F4)."""
+    from voltengine.packs.library import LibraryError, import_library
+
+    try:
+        return import_library(
+            payload["pack_dir"], payload["in_path"],
+            kind=str(payload["kind"]),
+            overwrite=bool(payload.get("overwrite", False)),
+        )
+    except (KeyError, TypeError, LibraryError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/packs/catalog-search")
 def packs_catalog_search(payload: dict) -> dict:
     """Search a standards pack's catalog records (F1 web browse/search).

@@ -174,3 +174,42 @@ def test_export_dxf_endpoint(client):
     assert response.status_code == 200
     assert "SECTION" in response.text
     assert "voltengine.dxf" in response.headers["content-disposition"]
+
+
+def test_explain_endpoint_en_and_bn(client):
+    en = client.post("/checks/explain", json={"grid": _factory(), "pack_id": "pack-iec-global"})
+    assert en.status_code == 200
+    assert en.json()["lang"] == "en"
+    bn = client.post(
+        "/checks/explain",
+        json={"grid": _factory(), "pack_id": "pack-bd-bnbc", "lang": "bn"},
+    )
+    assert bn.status_code == 200
+    assert bn.json()["lang"] == "bn"
+    bad = client.post("/checks/explain", json={"grid": _factory(), "lang": "fr"})
+    assert bad.status_code == 400
+
+
+def test_library_endpoints(tmp_path, client):
+    pack_dir = tmp_path / "packs" / "pack-iec-global"
+    shutil.copytree(SOURCE_PACK, pack_dir)
+    out_file = tmp_path / "lib" / "breakers.json"
+    exported = client.post(
+        "/packs/library/export",
+        json={"pack_dir": str(pack_dir), "out_path": str(out_file), "kind": "breakers"},
+    )
+    assert exported.status_code == 200
+    assert exported.json()["records"] >= 9
+
+    merged = client.post(
+        "/packs/library/import",
+        json={"pack_dir": str(pack_dir), "in_path": str(out_file), "kind": "breakers"},
+    )
+    assert merged.status_code == 200
+    assert merged.json()["skipped"] == exported.json()["records"]
+
+    bad = client.post(
+        "/packs/library/import",
+        json={"pack_dir": str(pack_dir), "in_path": str(out_file), "kind": "nope"},
+    )
+    assert bad.status_code == 400

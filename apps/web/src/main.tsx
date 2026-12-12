@@ -399,6 +399,8 @@ function App() {
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogKind, setCatalogKind] = useState("");
   const [catalogHits, setCatalogHits] = useState<Record<string, unknown>[]>([]);
+  const [libraryPath, setLibraryPath] = useState("");
+  const [libraryKind, setLibraryKind] = useState("cables");
   const [tccReport, setTccReport] = useState<TccReport | null>(null);
   const [tccBusy, setTccBusy] = useState(false);
   const [relayBus, setRelayBus] = useState("");
@@ -1143,6 +1145,37 @@ function App() {
       setBusy(false);
     }
   }, [bomCurrency, grid.standards_pack?.id, log, packInfos, rateInstallationCost, rateItemId, rateMaterialCost, ratePackDir, resolveApiBase]);
+
+  const runLibrary = useCallback(async (direction: "export" | "import") => {
+    const packDir = ratePackDir.trim();
+    const targetPath = libraryPath.trim();
+    if (!packDir || !targetPath) {
+      log("error", "Library export/import needs a pack directory (above) and a library file path.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const base = await resolveApiBase();
+      const endpoint = direction === "export" ? "/packs/library/export" : "/packs/library/import";
+      const body = direction === "export"
+        ? { pack_dir: packDir, out_path: targetPath, kind: libraryKind }
+        : { pack_dir: packDir, in_path: targetPath, kind: libraryKind };
+      const response = await fetch(`${base}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorDetail(payload, `HTTP ${response.status}`));
+      log("success", direction === "export"
+        ? `Library exported: ${String(payload.records ?? "—")} record(s) -> ${targetPath}.`
+        : `Library imported into ${libraryKind}: ${String(payload.added ?? 0)} added · ${String(payload.updated ?? 0)} updated · ${String(payload.skipped ?? 0)} skipped.`);
+    } catch (error) {
+      log("error", `Library ${direction} failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  }, [libraryKind, libraryPath, log, ratePackDir, resolveApiBase]);
 
   const runDashboard = useCallback(async () => {
     setBusy(true);
@@ -2160,6 +2193,13 @@ function App() {
               <button disabled={busy || !ratePackDir.trim() || !rateItemId.trim()} onClick={() => void updatePackRate()}>Update rate</button>
             </div>
             <div className="pack-manager-note">Updates one rate-card item in the pack directory on the solver machine (BOM currency above, else the pack default). The pack list does not expose server paths, so enter the directory explicitly.</div>
+            <label className="study-field"><span>Library file</span><input value={libraryPath} onChange={(event) => setLibraryPath(event.target.value)} placeholder="Path to .json/.csv library file" /></label>
+            <label className="study-field"><span>Library kind</span><select value={libraryKind} onChange={(event) => setLibraryKind(event.target.value)}>{["cables", "transformers", "breakers", "inverters"].map((kind) => <option key={kind} value={kind}>{kind}</option>)}</select></label>
+            <div className="study-file-actions">
+              <button disabled={busy || !ratePackDir.trim() || !libraryPath.trim()} onClick={() => void runLibrary("export")}>Export library</button>
+              <button disabled={busy || !ratePackDir.trim() || !libraryPath.trim()} onClick={() => void runLibrary("import")}>Import library</button>
+            </div>
+            <div className="pack-manager-note">Team catalog library (JSON/CSV): export writes the pack's records; import merges validated records into that catalog (existing ids skipped).</div>
           </section>
           <section className="palette-section" id="sec-model">
             <div className="section-heading"><span>Symbols</span><span className="eyebrow">IEC 60617 · drag to canvas</span></div>
